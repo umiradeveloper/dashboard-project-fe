@@ -1,6 +1,6 @@
 'use client';
 import clsx from 'clsx';
-import { AlertTriangle, CheckCircle2, Clock, FileSpreadsheet } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Clock, EyeOff, FileSpreadsheet } from 'lucide-react';
 import { ErrorState, PageHeader, Panel, Skeleton } from '@/components/ui';
 import { SyncLog, SyncStatus, useApi } from '@/lib/api';
 import { waktuLalu } from '@/lib/format';
@@ -51,6 +51,7 @@ export default function SyncPage() {
                       <div className="min-w-0 flex-1">
                         <p className="font-semibold">{s.label} <span className="font-normal text-ink-500">— tab &ldquo;{s.sheetName}&rdquo;</span></p>
                         <p className="text-sm text-ink-500">{s.rowCount} baris, diperbarui {waktuLalu(s.lastSyncedAt)}</p>
+                        {s.hidden && <p className="mt-1 flex items-center gap-1.5 text-sm text-ink-500"><EyeOff className="h-4 w-4 shrink-0" />Disembunyikan di Google Sheets</p>}
                         {s.lastError && <p className="mt-1 flex items-start gap-1.5 text-sm text-lost"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />{s.lastError}</p>}
                       </div>
                       {s.lastStatus && <span className={clsx('chip', STATUS[s.lastStatus].cls)}>{STATUS[s.lastStatus].label}</span>}

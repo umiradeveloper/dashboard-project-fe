@@ -1,6 +1,6 @@
 'use client';
 import clsx from 'clsx';
-import { BriefcaseBusiness, ClipboardList, Handshake, KeyRound, LayoutGrid, LogOut, Menu, RefreshCw, Sheet, TableProperties, UsersRound, X } from 'lucide-react';
+import { BriefcaseBusiness, EyeOff, ClipboardList, Handshake, KeyRound, LayoutGrid, LogOut, Menu, RefreshCw, Sheet, TableProperties, UsersRound, X } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { ReactNode, useState } from 'react';
@@ -8,6 +8,7 @@ import { useSWRConfig } from 'swr';
 import { AppUser, SyncStatus, useApi } from '@/lib/api';
 import { waktuLalu } from '@/lib/format';
 import { endSession } from '@/lib/session';
+import { menuForPath, useHiddenMenus } from '@/lib/visibility';
 import { SessionWatcher } from './SessionWatcher';
 
 const NAV = [
@@ -24,11 +25,14 @@ export function Shell({ children }: { children: ReactNode }) {
   const path = usePathname();
   const [open, setOpen] = useState(false);
   const isActive = (href: string) => (href === '/' ? path === '/' : path === href || path.startsWith(`${href}/`));
+  const menus = useHiddenMenus(path !== '/login');
   if (path === '/login') return <>{children}</>; // halaman login tanpa sidebar
+  const current = menuForPath(path);
+  const hiddenHere = current ? menus.hiddenTabs(current) : null;
 
   const nav = (
     <nav className="flex flex-col gap-1" aria-label="Navigasi utama">
-      {NAV.map(({ href, label, icon: Icon }) => (
+      {NAV.filter(({ href }) => !menus.isHidden(href)).map(({ href, label, icon: Icon }) => (
         <Link key={href} href={href} onClick={() => setOpen(false)}
           aria-current={isActive(href) ? 'page' : undefined}
           className={clsx('flex items-center gap-3 rounded-xl px-3 py-2.5 text-[14px] font-medium transition-colors',
@@ -60,9 +64,26 @@ export function Shell({ children }: { children: ReactNode }) {
       {open && <div className="sticky top-[60px] z-30 bg-ink px-4 pb-4 lg:hidden">{nav}<div className="mt-4 space-y-3"><SyncCard /><UserCard /></div></div>}
 
       <main className="min-w-0 px-4 py-6 sm:px-6 lg:px-10 lg:py-9">
-        <div className="mx-auto max-w-[1360px]">{children}</div>
+        <div className="mx-auto max-w-[1360px]">{hiddenHere ? <HiddenPage tabs={hiddenHere} /> : children}</div>
       </main>
     </div>
+  );
+}
+
+/** Dibuka lewat alamat langsung padahal tab sumbernya disembunyikan di Google Sheets */
+function HiddenPage({ tabs }: { tabs: string[] }) {
+  const names = tabs.map((t) => `"${t}"`);
+  const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} dan ${names.at(-1)}` : names[0];
+  return (
+    <section className="panel mx-auto mt-10 max-w-xl p-7 sm:p-8">
+      <EyeOff className="h-6 w-6 text-ink-400" strokeWidth={2} />
+      <h1 className="mt-4 text-xl font-bold">Halaman ini sedang disembunyikan</h1>
+      <p className="mt-2 text-[15px] leading-relaxed text-ink-600">
+        Tab {list} disembunyikan di Google Sheets, jadi menunya juga disembunyikan dari dashboard.
+        Untuk menampilkannya lagi, munculkan tab tersebut di Google Sheets lalu tekan <b>Sinkronkan sekarang</b>.
+      </p>
+      <Link href="/" className="mt-5 inline-block text-sm font-semibold text-w1 hover:underline">Kembali ke Ringkasan</Link>
+    </section>
   );
 }
 

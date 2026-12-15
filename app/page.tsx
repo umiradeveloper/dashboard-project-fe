@@ -1,11 +1,19 @@
 'use client';
 import clsx from 'clsx';
 import Link from 'next/link';
-import { useMemo, useState } from 'react';
+import { ReactNode, useMemo, useState } from 'react';
 import { ProjectDrawer } from '@/components/ProjectDrawer';
 import { BarRow, ErrorState, Panel, Skeleton, WilayahDot } from '@/components/ui';
 import { AgendaItem, Project, RecapSummary, Summary, fetcher, useApi } from '@/lib/api';
 import { daysBetween, hari, relativeDay, rupiahShort, tgl } from '@/lib/format';
+import { useHiddenMenus } from '@/lib/visibility';
+
+/** Tautan ke menu lain; bila menu itu disembunyikan (tab sheet-nya hidden), tampil sebagai teks biasa. */
+function MenuLink({ href, className, children, keepContent }: { href: string; className?: string; children: ReactNode; keepContent?: boolean }) {
+  const { isHidden } = useHiddenMenus();
+  if (isHidden(href.split('?')[0])) return keepContent ? <div className="rounded-xl p-1 -m-1">{children}</div> : null;
+  return <Link href={href} className={className}>{children}</Link>;
+}
 
 export default function OverviewPage() {
   const { data, error, mutate } = useApi<Summary>('/api/dashboard/summary');
@@ -39,7 +47,7 @@ export default function OverviewPage() {
           </div>
           <div className="mt-5 grid gap-5 sm:grid-cols-2">
             {[w1, w2].map((w) => (
-              <Link key={w.wilayah} href={`/busdev?wilayah=${w.wilayah}`} className="group rounded-xl p-1 -m-1">
+              <MenuLink key={w.wilayah} href={`/busdev?wilayah=${w.wilayah}`} className="group rounded-xl p-1 -m-1" keepContent>
                 <p className="flex items-center gap-2 text-sm font-medium text-ink-500">
                   <WilayahDot w={w.wilayah} />{w.wilayah === 'W1' ? 'Wilayah 1' : 'Wilayah 2'}
                 </p>
@@ -47,7 +55,7 @@ export default function OverviewPage() {
                 <p className="mt-0.5 text-sm text-ink-500">
                   {w.projects} proyek, {w.paguUnknown} belum ada nilai pagu
                 </p>
-              </Link>
+              </MenuLink>
             ))}
           </div>
         </div>
@@ -99,7 +107,7 @@ export default function OverviewPage() {
         </Panel>
 
         <Panel title="Jaringan investor & JO" sub="Dari sheet INV dan JO"
-          action={<Link href="/mitra" className="text-sm font-semibold text-w1 hover:underline">Lihat kontak</Link>}
+          action={<MenuLink href="/mitra" className="text-sm font-semibold text-w1 hover:underline">Lihat kontak</MenuLink>}
           className="lg:col-span-2 2xl:col-span-1">
           <div className="grid grid-cols-3 gap-4 border-b border-ink-100 pb-4">
             <Stat label="Investor" value={data.partners.investor} />
@@ -127,7 +135,7 @@ function RecapStrip({ r }: { r: RecapSummary }) {
       <div className="lg:w-64">
         <h2 className="panel-title">Rekapitulasi proyek</h2>
         <p className="panel-sub mt-0.5">{r.asOf ? `Update ${tgl(r.asOf, true)}` : 'Sheet REKAPITULASI PROYEK'}</p>
-        <Link href="/rekapitulasi" className="mt-2 inline-block text-sm font-semibold text-w1 hover:underline">Buka rekapitulasi</Link>
+        <MenuLink href="/rekapitulasi" className="mt-2 inline-block text-sm font-semibold text-w1 hover:underline">Buka rekapitulasi</MenuLink>
       </div>
       <dl className="grid flex-1 grid-cols-2 gap-5 sm:grid-cols-4">
         <div>

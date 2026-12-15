@@ -154,6 +154,8 @@ export interface SyncStatus {
     kind: string;
     spreadsheetId: string | null;
     rowCount: number;
+    /** tab disembunyikan di Google Sheets */
+    hidden?: boolean;
     lastSyncedAt: string | null;
     lastStatus: 'SUCCESS' | 'FAILED' | 'PARTIAL' | 'RUNNING' | null;
     lastError: string | null;
