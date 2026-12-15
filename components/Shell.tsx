@@ -2,11 +2,13 @@
 import clsx from 'clsx';
 import { BriefcaseBusiness, ClipboardList, Handshake, KeyRound, LayoutGrid, LogOut, Menu, RefreshCw, Sheet, TableProperties, UsersRound, X } from 'lucide-react';
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname } from 'next/navigation';
 import { ReactNode, useState } from 'react';
 import { useSWRConfig } from 'swr';
-import { AppUser, send, SyncStatus, useApi } from '@/lib/api';
+import { AppUser, SyncStatus, useApi } from '@/lib/api';
 import { waktuLalu } from '@/lib/format';
+import { endSession } from '@/lib/session';
+import { SessionWatcher } from './SessionWatcher';
 
 const NAV = [
   { href: '/', label: 'Ringkasan', icon: LayoutGrid },
@@ -40,6 +42,7 @@ export function Shell({ children }: { children: ReactNode }) {
 
   return (
     <div className="min-h-screen lg:grid lg:grid-cols-[248px_1fr]">
+      <SessionWatcher />
       <div className="hidden bg-ink lg:block">
         <aside className="sticky top-0 flex h-screen flex-col px-4 py-6">
           <Brand />
@@ -88,7 +91,11 @@ function SyncCard() {
     setMsg(null);
     try {
       const res = await fetch('/api/sync-now', { method: 'POST' });
-      const body = await res.json();
+      if (res.status === 401) {
+        void endSession('expired');
+        return;
+      }
+      const body = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(body.message || 'Sinkronisasi gagal');
       setMsg(body.status === 'SUCCESS' ? 'Data terbaru sudah dimuat' : 'Sebagian sheet gagal — lihat Sinkronisasi');
       await mutate(() => true);
@@ -120,7 +127,6 @@ function SyncCard() {
 
 function UserCard() {
   const { data } = useApi<{ user: AppUser }>('/api/auth/me');
-  const router = useRouter();
   const { mutate } = useSWRConfig();
   const [busy, setBusy] = useState(false);
   const user = data?.user;
@@ -128,13 +134,8 @@ function UserCard() {
 
   async function logout() {
     setBusy(true);
-    try {
-      await send('/api/auth/logout', 'POST');
-    } finally {
-      await mutate(() => true, undefined, { revalidate: false });
-      router.replace('/login');
-      router.refresh();
-    }
+    await mutate(() => true, undefined, { revalidate: false });
+    await endSession('logout'); // hapus cookie + tab lain ikut keluar
   }
 
   return (

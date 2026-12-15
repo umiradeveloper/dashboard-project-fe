@@ -1,3 +1,4 @@
+import { endSession } from './session';
 import useSWR from 'swr';
 
 export type StageKey =
@@ -176,10 +177,9 @@ export class ApiError extends Error {
 }
 
 /** Sesi habis / belum login → kembali ke halaman login, lalu ke halaman semula setelah masuk. */
+/** Sesi tidak berlaku lagi → hapus cookie, beri tahu tab lain, pindah ke halaman Masuk. */
 export function redirectToLogin() {
-  if (typeof window === 'undefined' || window.location.pathname === '/login') return;
-  const next = window.location.pathname + window.location.search;
-  window.location.assign(`/login?next=${encodeURIComponent(next)}&expired=1`);
+  void endSession('expired');
 }
 
 export async function fetcher<T>(url: string): Promise<T> {
@@ -216,6 +216,8 @@ export async function send<T>(url: string, method: 'POST' | 'PATCH', body?: unkn
     credentials: 'same-origin',
   });
   const data = await res.json().catch(() => ({}));
+  // 401 di halaman login = password salah, bukan sesi habis
+  if (res.status === 401 && url !== '/api/auth/login') redirectToLogin();
   if (!res.ok) {
     const m = Array.isArray(data.message) ? data.message.join(', ') : data.message;
     throw new ApiError(res.status, m || `Permintaan gagal (${res.status})`);
