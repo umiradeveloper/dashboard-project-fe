@@ -11,10 +11,11 @@ type W = 'ALL' | 'W1' | 'W2';
 export default function RekapPage() {
   const { data, error, mutate } = useApi<{ groups: RekapGroup[] }>('/api/rekap');
   const [w, setW] = useState<W>('ALL');
-  const [onlyMeet, setOnlyMeet] = useState(false);
+  const [status, setStatus] = useState('');
 
   const groups = data?.groups.filter((g) => w === 'ALL' || g.wilayah === w) ?? [];
   const grand = data?.groups.reduce((s, g) => s + g.computedTotal, 0) ?? 0;
+  const statuses = [...new Set((data?.groups ?? []).flatMap((g) => g.rows.map((r) => r.keterangan).filter((x): x is string => !!x)))].sort((a, b) => a.localeCompare(b));
 
   return (
     <>
@@ -46,14 +47,18 @@ export default function RekapPage() {
             </div>
           </div>
 
-          <label className="mb-4 inline-flex cursor-pointer items-center gap-2 text-sm text-ink-700">
-            <input type="checkbox" checked={onlyMeet} onChange={(e) => setOnlyMeet(e.target.checked)} className="h-4 w-4 rounded accent-ink" />
-            Tampilkan hanya yang perlu bertemu PIC
-          </label>
+          <div className="mb-4 flex flex-wrap items-center gap-3">
+            <select className="select" value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Filter status">
+              <option value="">Semua status</option>
+              {statuses.map((x) => <option key={x} value={x}>{x}</option>)}
+              <option value="__none">Belum ada status</option>
+            </select>
+            {status && <button className="btn-ghost text-w1" onClick={() => setStatus('')}>Hapus filter</button>}
+          </div>
 
           <div className="space-y-6">
             {groups.map((g) => {
-              const rows = g.rows.filter((r) => !onlyMeet || /perlu bertemu/i.test(r.keterangan || ''));
+              const rows = g.rows.filter((r) => !status || (status === '__none' ? !r.keterangan : r.keterangan === status));
               const max = Math.max(...g.rows.map((r) => r.pagu || 0), 1);
               return (
                 <section key={g.wilayah} className="panel overflow-hidden">
@@ -69,7 +74,7 @@ export default function RekapPage() {
                           <th className="th">Nama proyek</th>
                           <th className="th">Lokasi</th>
                           <th className="th min-w-[260px] text-right">Pagu</th>
-                          <th className="th">Keterangan</th>
+                          <th className="th">Status</th>
                         </tr>
                       </thead>
                       <tbody>

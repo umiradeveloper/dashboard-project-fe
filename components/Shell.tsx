@@ -1,25 +1,28 @@
 'use client';
 import clsx from 'clsx';
-import { BriefcaseBusiness, Handshake, LayoutGrid, Menu, RefreshCw, Sheet, TableProperties, X } from 'lucide-react';
+import { BriefcaseBusiness, ClipboardList, Handshake, KeyRound, LayoutGrid, LogOut, Menu, RefreshCw, Sheet, TableProperties, UsersRound, X } from 'lucide-react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { ReactNode, useState } from 'react';
 import { useSWRConfig } from 'swr';
-import { SyncStatus, useApi } from '@/lib/api';
+import { AppUser, send, SyncStatus, useApi } from '@/lib/api';
 import { waktuLalu } from '@/lib/format';
 
 const NAV = [
   { href: '/', label: 'Ringkasan', icon: LayoutGrid },
   { href: '/busdev', label: 'Proyek Busdev', icon: BriefcaseBusiness },
   { href: '/rekap', label: 'Rekap Pagu', icon: TableProperties },
+  { href: '/rekapitulasi', label: 'Rekapitulasi Proyek', icon: ClipboardList },
   { href: '/mitra', label: 'Investor & JO', icon: Handshake },
   { href: '/sinkronisasi', label: 'Sinkronisasi', icon: Sheet },
+  { href: '/pengguna', label: 'Pengguna', icon: UsersRound },
 ];
 
 export function Shell({ children }: { children: ReactNode }) {
   const path = usePathname();
   const [open, setOpen] = useState(false);
-  const isActive = (href: string) => (href === '/' ? path === '/' : path.startsWith(href));
+  const isActive = (href: string) => (href === '/' ? path === '/' : path === href || path.startsWith(`${href}/`));
+  if (path === '/login') return <>{children}</>; // halaman login tanpa sidebar
 
   const nav = (
     <nav className="flex flex-col gap-1" aria-label="Navigasi utama">
@@ -41,7 +44,7 @@ export function Shell({ children }: { children: ReactNode }) {
         <aside className="sticky top-0 flex h-screen flex-col px-4 py-6">
           <Brand />
           <div className="mt-8">{nav}</div>
-          <div className="mt-auto"><SyncCard /></div>
+          <div className="mt-auto space-y-3"><SyncCard /><UserCard /></div>
         </aside>
       </div>
 
@@ -51,7 +54,7 @@ export function Shell({ children }: { children: ReactNode }) {
           {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
         </button>
       </div>
-      {open && <div className="sticky top-[60px] z-30 bg-ink px-4 pb-4 lg:hidden">{nav}<div className="mt-4"><SyncCard /></div></div>}
+      {open && <div className="sticky top-[60px] z-30 bg-ink px-4 pb-4 lg:hidden">{nav}<div className="mt-4 space-y-3"><SyncCard /><UserCard /></div></div>}
 
       <main className="min-w-0 px-4 py-6 sm:px-6 lg:px-10 lg:py-9">
         <div className="mx-auto max-w-[1360px]">{children}</div>
@@ -111,6 +114,47 @@ function SyncCard() {
         {busy ? 'Menyinkronkan…' : 'Sinkronkan sekarang'}
       </button>
       {msg && <p className="mt-2 text-xs text-white/70" role="status">{msg}</p>}
+    </div>
+  );
+}
+
+function UserCard() {
+  const { data } = useApi<{ user: AppUser }>('/api/auth/me');
+  const router = useRouter();
+  const { mutate } = useSWRConfig();
+  const [busy, setBusy] = useState(false);
+  const user = data?.user;
+  const initials = (user?.name || '?').split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
+
+  async function logout() {
+    setBusy(true);
+    try {
+      await send('/api/auth/logout', 'POST');
+    } finally {
+      await mutate(() => true, undefined, { revalidate: false });
+      router.replace('/login');
+      router.refresh();
+    }
+  }
+
+  return (
+    <div className="rounded-2xl px-2 pt-1 text-white">
+      <div className="flex items-center gap-3">
+        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white/10 text-xs font-bold" aria-hidden>{initials}</span>
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-semibold" title={user?.name}>{user?.name ?? 'Memuat…'}</p>
+          <p className="truncate text-xs text-white/55" title={user?.email}>{user?.email ?? ''}</p>
+        </div>
+      </div>
+      <div className="mt-2 flex justify-between gap-1">
+        <Link href="/akun" className="flex items-center gap-1.5 whitespace-nowrap rounded-lg px-2 py-1.5 text-xs font-medium text-white/65 hover:bg-white/10 hover:text-white">
+          <KeyRound className="h-3.5 w-3.5" />Ganti password
+        </Link>
+        <button onClick={logout} disabled={busy}
+          className="flex items-center gap-1.5 whitespace-nowrap rounded-lg px-2 py-1.5 text-xs font-medium text-white/65 hover:bg-white/10 hover:text-white disabled:opacity-50">
+          <LogOut className="h-3.5 w-3.5" />Keluar
+        </button>
+      </div>
     </div>
   );
 }

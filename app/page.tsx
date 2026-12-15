@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { ProjectDrawer } from '@/components/ProjectDrawer';
 import { BarRow, ErrorState, Panel, Skeleton, WilayahDot } from '@/components/ui';
-import { AgendaItem, Project, Summary, fetcher, useApi } from '@/lib/api';
+import { AgendaItem, Project, RecapSummary, Summary, fetcher, useApi } from '@/lib/api';
 import { daysBetween, hari, relativeDay, rupiahShort, tgl } from '@/lib/format';
 
 export default function OverviewPage() {
@@ -56,7 +56,7 @@ export default function OverviewPage() {
             { k: 'Proyek aktif', v: b.active, n: b.lost ? `${b.lost} proyek kalah tender` : 'Tidak ada yang kalah' },
             { k: 'Sudah submit penawaran', v: b.withPenawaran, n: `dari ${b.totalProjects} proyek` },
             { k: 'Agenda terjadwal', v: b.upcoming, n: 'tanggal tahapan ke depan', tone: 'amber' },
-            { k: 'Perlu bertemu PIC', v: b.needMeeting, n: 'catatan di sheet Rekap' },
+            { k: 'Tahap sedang berjalan', v: b.inProgress, n: 'proyek bertanda WIP di sheet' },
           ].map((x, i) => (
             <div key={x.k} className={clsx('p-6', i % 2 === 0 && 'border-r border-ink-100', i < 2 && 'border-b border-ink-100')}>
               <dt className="text-sm text-ink-500">{x.k}</dt>
@@ -66,6 +66,8 @@ export default function OverviewPage() {
           ))}
         </dl>
       </section>
+
+      {data.rekapitulasi.available && <RecapStrip r={data.rekapitulasi} />}
 
       <div className="grid gap-6 xl:grid-cols-[1.1fr_1fr]">
         <AgendaPanel items={b.agenda} refDate={data.referenceDate} onOpen={open} />
@@ -115,6 +117,36 @@ export default function OverviewPage() {
 
       <ProjectDrawer project={project} onClose={() => setProject(null)} />
     </>
+  );
+}
+
+function RecapStrip({ r }: { r: RecapSummary }) {
+  const pct = r.modalPct ?? 30;
+  return (
+    <section className="panel mb-6 flex flex-col gap-5 p-6 lg:flex-row lg:items-center">
+      <div className="lg:w-64">
+        <h2 className="panel-title">Rekapitulasi proyek</h2>
+        <p className="panel-sub mt-0.5">{r.asOf ? `Update ${tgl(r.asOf, true)}` : 'Sheet REKAPITULASI PROYEK'}</p>
+        <Link href="/rekapitulasi" className="mt-2 inline-block text-sm font-semibold text-w1 hover:underline">Buka rekapitulasi</Link>
+      </div>
+      <dl className="grid flex-1 grid-cols-2 gap-5 sm:grid-cols-4">
+        <div>
+          <dt className="text-sm text-ink-500">Nilai proyek</dt>
+          <dd className="num mt-1 text-2xl font-bold">{rupiahShort(r.nilai)}</dd>
+        </div>
+        <div>
+          <dt className="text-sm text-ink-500">Modal awal ({pct}%)</dt>
+          <dd className="num mt-1 text-2xl font-bold text-amber-ink">{rupiahShort(r.modal)}</dd>
+        </div>
+        {r.perWilayah.map((w) => (
+          <div key={w.wilayah}>
+            <dt className="flex items-center gap-2 text-sm text-ink-500"><WilayahDot w={w.wilayah} />{w.wilayah === 'W1' ? 'Wilayah 1' : 'Wilayah 2'}</dt>
+            <dd className="num mt-1 text-lg font-semibold">{rupiahShort(w.nilai)}</dd>
+            <dd className="text-xs text-ink-400">{w.projects} proyek</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
   );
 }
 

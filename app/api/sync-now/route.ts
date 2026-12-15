@@ -1,15 +1,15 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 
 /**
- * Proxy sisi server untuk memicu sinkronisasi. Token SYNC_TOKEN tetap di server
- * (tidak pernah dikirim ke browser).
+ * Proxy sisi server untuk memicu sinkronisasi atas nama pengguna yang sedang login
+ * (cookie sesi diteruskan ke backend; backend yang memeriksa login).
  */
-export async function POST() {
+export async function POST(req: NextRequest) {
   const api = process.env.API_URL || 'http://localhost:4000';
   try {
     const res = await fetch(`${api}/api/sync`, {
       method: 'POST',
-      headers: process.env.SYNC_TOKEN ? { 'x-sync-token': process.env.SYNC_TOKEN } : {},
+      headers: { cookie: req.headers.get('cookie') || '' },
       cache: 'no-store',
     });
     const body = await res.json().catch(() => ({}));

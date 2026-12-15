@@ -5,7 +5,8 @@ import { tgl } from '@/lib/format';
 
 /**
  * Rel 10 tahapan (Meet up 1 → Cair DP). Tiap patok:
- *  hijau  = sudah terjadi · amber = terjadwal · abu bergaris = "?" · kosong = belum
+ *  hijau = sudah · warna wilayah = sedang berjalan (WIP) · amber = terjadwal
+ *  merah = gugur (LOST) · abu bergaris = "?" · kosong = belum
  */
 export function StageRail({ milestones, stageIndex, wilayah, compact = false }: {
   milestones: Milestone[]; stageIndex: number; wilayah: 'W1' | 'W2'; compact?: boolean;
@@ -22,7 +23,8 @@ export function StageRail({ milestones, stageIndex, wilayah, compact = false }: 
       <ol className="relative grid grid-cols-10">
         {STAGES.map((s, i) => {
           const m = byStage.get(s.key);
-          const tip = m ? `${s.label}: ${m.date ? tgl(m.date, true) : m.rawValue}${m.status === 'SCHEDULED' ? ' (terjadwal)' : m.status === 'UNKNOWN' ? ' (belum pasti)' : ''}` : `${s.label}: belum`;
+          const note = { SCHEDULED: ' (terjadwal)', UNKNOWN: ' (belum pasti)', IN_PROGRESS: ' (sedang berjalan)', LOST: ' (gugur)', DONE: '' } as const;
+          const tip = m ? `${s.label}: ${m.date ? tgl(m.date, true) : m.rawValue}${note[m.status]}` : `${s.label}: belum`;
           return (
             <li key={s.key} className="flex justify-center" title={tip}>
               <span className="sr-only">{tip}</span>
@@ -31,6 +33,8 @@ export function StageRail({ milestones, stageIndex, wilayah, compact = false }: 
                 m?.status === 'DONE' && 'border-done bg-done',
                 m?.status === 'SCHEDULED' && 'border-amber bg-amber-soft',
                 m?.status === 'UNKNOWN' && 'border-dashed border-ink-300 bg-ink-100',
+                m?.status === 'IN_PROGRESS' && (wilayah === 'W1' ? 'border-w1 bg-w1-soft ring-2 ring-w1/25' : 'border-w2 bg-w2-soft ring-2 ring-w2/25'),
+                m?.status === 'LOST' && 'border-lost bg-lost',
                 !m && (i < stageIndex ? 'border-ink-300 bg-white' : 'border-ink-200 bg-white'),
               )} />
             </li>
@@ -48,8 +52,10 @@ export function RailLegend() {
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-ink-500">
       {item('border-done bg-done', 'Sudah')}
+      {item('border-w1 bg-w1-soft ring-2 ring-w1/25', 'Sedang berjalan (WIP)')}
       {item('border-amber bg-amber-soft', 'Terjadwal')}
       {item('border-dashed border-ink-300 bg-ink-100', 'Belum pasti (?)')}
+      {item('border-lost bg-lost', 'Gugur (LOST)')}
       {item('border-ink-200 bg-white', 'Belum')}
     </div>
   );

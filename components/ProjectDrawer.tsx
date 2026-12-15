@@ -1,6 +1,6 @@
 'use client';
 import clsx from 'clsx';
-import { CalendarClock, CheckCircle2, CircleDashed, CircleHelp, MapPin, Users, X } from 'lucide-react';
+import { CalendarClock, CheckCircle2, CircleDashed, CircleDot, CircleHelp, CircleX, MapPin, Users, X } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { Project, STAGES } from '@/lib/api';
 import { bulanTahun, rupiahFull, rupiahShort, tgl } from '@/lib/format';
@@ -49,7 +49,7 @@ export function ProjectDrawer({ project, onClose }: { project: Project | null; o
             ['Pagu', <span key="p" title={p.paguMin ? rupiahFull(p.paguMin) : undefined}>{pagu}</span>, p.paguRaw && p.paguRaw !== '?' ? `Tertulis: ${p.paguRaw}` : null],
             ['Durasi', p.durasiBulan ? `${p.durasiBulan} bulan` : 'Belum diketahui', null],
             ['Mulai proyek', p.projectStart ? bulanTahun(p.projectStart) : 'Belum diketahui', null],
-            ['Tahap terakhir', p.currentStageLabel, `${p.stageIndex} dari 10 tahap`],
+            ['Tahap terakhir', p.currentStageLabel, p.inProgress.length ? `${p.stageIndex} dari 10 tahap, sedang berjalan: ${p.inProgress.join(', ')}` : `${p.stageIndex} dari 10 tahap`],
           ].map(([k, v, note]) => (
             <div key={k as string} className="bg-white px-6 py-4">
               <dt className="text-xs text-ink-500">{k}</dt>
@@ -73,13 +73,15 @@ export function ProjectDrawer({ project, onClose }: { project: Project | null; o
           <ol className="mt-4">
             {STAGES.map((s, i) => {
               const m = byStage.get(s.key);
-              const Icon = !m ? CircleDashed : m.status === 'DONE' ? CheckCircle2 : m.status === 'SCHEDULED' ? CalendarClock : CircleHelp;
+              const Icon = !m ? CircleDashed
+                : { DONE: CheckCircle2, SCHEDULED: CalendarClock, IN_PROGRESS: CircleDot, LOST: CircleX, UNKNOWN: CircleHelp }[m.status];
               const last = i === STAGES.length - 1;
               return (
                 <li key={s.key} className="relative flex gap-4 pb-5">
                   {!last && <span aria-hidden className={clsx('absolute left-[11px] top-7 h-[calc(100%-1.25rem)] w-0.5', m?.status === 'DONE' ? 'bg-done/40' : 'bg-ink-100')} />}
                   <Icon className={clsx('relative h-6 w-6 shrink-0',
-                    !m && 'text-ink-200', m?.status === 'DONE' && 'text-done', m?.status === 'SCHEDULED' && 'text-amber', m?.status === 'UNKNOWN' && 'text-ink-400')} />
+                    !m && 'text-ink-200', m?.status === 'DONE' && 'text-done', m?.status === 'SCHEDULED' && 'text-amber', m?.status === 'UNKNOWN' && 'text-ink-400',
+                    m?.status === 'IN_PROGRESS' && (p.wilayah === 'W1' ? 'text-w1' : 'text-w2'), m?.status === 'LOST' && 'text-lost')} />
                   <div className="min-w-0 flex-1 pt-0.5">
                     <div className="flex items-baseline justify-between gap-3">
                       <p className={clsx('text-sm font-semibold', !m && 'text-ink-400')}>{s.label}</p>
@@ -89,6 +91,8 @@ export function ProjectDrawer({ project, onClose }: { project: Project | null; o
                       <p className="mt-0.5 text-xs text-ink-500">
                         {m.status === 'SCHEDULED' && 'Terjadwal'}
                         {m.status === 'UNKNOWN' && 'Belum pasti — tertulis "?" di sheet'}
+                        {m.status === 'IN_PROGRESS' && 'Sedang berjalan — tertulis "WIP" di sheet'}
+                        {m.status === 'LOST' && `Gugur di tahap ini — tertulis "${m.rawValue}" di sheet`}
                         {m.status === 'DONE' && (m.date ? 'Selesai' : `Selesai — tertulis "${m.rawValue}"`)}
                       </p>
                     )}

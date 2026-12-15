@@ -25,7 +25,7 @@ export interface Milestone {
   order: number;
   rawValue: string;
   date: string | null;
-  status: 'DONE' | 'SCHEDULED' | 'UNKNOWN';
+  status: 'DONE' | 'SCHEDULED' | 'IN_PROGRESS' | 'LOST' | 'UNKNOWN';
 }
 
 export interface Project {
@@ -51,6 +51,8 @@ export interface Project {
   currentStageLabel: string;
   progressPct: number;
   nextAgenda: { stage: StageKey; label: string; date: string } | null;
+  /** Tahapan berisi "WIP" (sedang berjalan) */
+  inProgress: string[];
   milestones: Milestone[];
   syncedAt: string;
 }
@@ -75,6 +77,7 @@ export interface Summary {
     lost: number;
     withPenawaran: number;
     reachedLoa: number;
+    inProgress: number;
     perWilayah: { wilayah: Wilayah; projects: number; pipelinePagu: number; sheetTotal: number | null; rekapRows: number; needMeeting: number; paguUnknown: number }[];
     pipelinePagu: number;
     needMeeting: number;
@@ -85,6 +88,7 @@ export interface Summary {
     picWorkload: { name: string; total: number; W1: number; W2: number }[];
     topProjects: { namaProyek: string; lokasi: string | null; wilayah: Wilayah; pagu: number }[];
   };
+  rekapitulasi: RecapSummary;
   partners: {
     investor: number;
     jo: number;
@@ -171,8 +175,16 @@ export class ApiError extends Error {
   }
 }
 
+/** Sesi habis / belum login → kembali ke halaman login, lalu ke halaman semula setelah masuk. */
+export function redirectToLogin() {
+  if (typeof window === 'undefined' || window.location.pathname === '/login') return;
+  const next = window.location.pathname + window.location.search;
+  window.location.assign(`/login?next=${encodeURIComponent(next)}&expired=1`);
+}
+
 export async function fetcher<T>(url: string): Promise<T> {
-  const res = await fetch(url, { cache: 'no-store' });
+  const res = await fetch(url, { cache: 'no-store', credentials: 'same-origin' });
+  if (res.status === 401) redirectToLogin();
   if (!res.ok) {
     let msg = `Permintaan gagal (${res.status})`;
     try {
@@ -193,4 +205,87 @@ export function qs(params: Record<string, string | undefined | null>): string {
   Object.entries(params).forEach(([k, v]) => v && p.set(k, v));
   const s = p.toString();
   return s ? `?${s}` : '';
+}
+
+/** Kirim data (POST/PATCH) dan kembalikan JSON; error membawa pesan dari server. */
+export async function send<T>(url: string, method: 'POST' | 'PATCH', body?: unknown): Promise<T> {
+  const res = await fetch(url, {
+    method,
+    headers: { 'Content-Type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+    credentials: 'same-origin',
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const m = Array.isArray(data.message) ? data.message.join(', ') : data.message;
+    throw new ApiError(res.status, m || `Permintaan gagal (${res.status})`);
+  }
+  return data as T;
+}
+
+export interface AppUser {
+  id: number;
+  email: string;
+  name: string;
+  isActive: boolean;
+  lastLoginAt: string | null;
+  createdAt: string;
+}
+
+export interface RecapSummary {
+  available: boolean;
+  asOf: string | null;
+  modalPct: number | null;
+  projects: number;
+  noValue: number;
+  nilai: number;
+  modal: number;
+  perWilayah: { wilayah: Wilayah; projects: number; nilai: number; modal: number }[];
+}
+
+export interface RecapRow {
+  id: number;
+  wilayah: Wilayah | null;
+  rowNumber: number;
+  no: number | null;
+  namaProyek: string;
+  owner: string | null;
+  lokasi: string | null;
+  nilai: number | null;
+  modalAwal: number | null;
+  kontakRaw: string | null;
+  kontakNama: string | null;
+  kontakJabatan: string | null;
+  kontakTelepon: string | null;
+  whatsapp: string[];
+}
+
+export interface RecapAmount {
+  nilai: number | null;
+  modal: number | null;
+}
+
+export interface RecapData {
+  available: boolean;
+  status: string | null;
+  message: string | null;
+  title: string | null;
+  sheetName: string;
+  asOf: string | null;
+  modalPct: number | null;
+  lastSyncedAt: string | null;
+  projects: number;
+  noValue: number;
+  groups: {
+    wilayah: Wilayah;
+    projects: number;
+    noValue: number;
+    rows: RecapRow[];
+    computed: { nilai: number; modal: number };
+    sheet: RecapAmount | null;
+    matches: boolean | null;
+  }[];
+  ungrouped: RecapRow[];
+  total: { computed: { nilai: number; modal: number }; sheet: RecapAmount | null; matches: boolean | null };
+  warnings: string[];
 }

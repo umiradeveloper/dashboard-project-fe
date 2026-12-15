@@ -144,7 +144,10 @@ function BusdevInner() {
                       <td className="td max-w-[180px] text-ink-700">{p.picList.join(', ') || <span className="text-ink-400">—</span>}</td>
                       <td className="td">
                         <StageRail milestones={p.milestones} stageIndex={p.stageIndex} wilayah={p.wilayah} compact />
-                        <p className="mt-1.5 text-xs text-ink-500">{p.currentStageLabel}</p>
+                        <p className="mt-1.5 text-xs text-ink-500">
+                          {p.currentStageLabel}
+                          {p.inProgress.length > 0 && <span className={clsx('font-medium', p.wilayah === 'W1' ? 'text-w1' : 'text-w2')}>, sedang {p.inProgress.join(', ')}</span>}
+                        </p>
                       </td>
                       <td className="td whitespace-nowrap">
                         {p.nextAgenda ? (
